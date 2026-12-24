@@ -37,6 +37,7 @@ Requirements: `python3` (shipped with macOS/Linux).
 - **Drag** with the mouse to orbit the camera, scroll to zoom
 - **E** — toggle the **Scene Editor** (tune lights, tone mapping, fog, bloom live)
 - **Esc** — return to main menu (during a game)
+- **Game controller** — d-pad or left stick moves the square cursor (as seen from the camera), **A** chooses and moves, **B** cancels, **LB/RB** jump between pieces or legal squares, right stick turns the camera, **LT/RT** zoom, **Y** resets the view, **Menu/Start** opens the menu. Buttons and rumble can be changed with the controller button on the title screen. In a local duel with two controllers, the first plays Hyrule and the second Ganon.
 
 ## Play Online — one-time setup
 

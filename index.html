@@ -12,6 +12,8 @@
 <meta name="apple-mobile-web-app-title" content="Hyrule Chess">
 <!-- install, full screen: loaded early, the browser offers installing only once -->
 <script src="game-app.js"></script>
+<!-- game controllers -->
+<script src="game-pad.js"></script>
 <meta name="theme-color" content="#1a0e00">
 <!-- counter.dev analytics (privacy-friendly, no cookies) -->
 <script src="https://cdn.counter.dev/script.js" data-id="b3d284cd-1f4f-48d9-900c-c63b1d8fa0ca" data-utcoffset="3"></script>
@@ -858,7 +860,25 @@ canvas { display: block; }
 #creditsBox a,#creditsBox button{box-sizing:border-box;display:grid;place-items:center;width:100%;min-height:46px;margin-top:12px;padding:0 14px;border:1px solid #8B6914;border-radius:min(14px,14px);background:transparent;color:#f2e0b5;font:700 16px 'Cinzel',serif;text-decoration:none;cursor:pointer;touch-action:manipulation}
 #creditsBox a{background:#FFD700;color:#1a0e00}
 #creditsBox :focus-visible,#creditsBtn:focus-visible{outline:3px solid #FFD700;outline-offset:3px}
-/* Title screen tools: mute, full screen, install */
+/* Controller: button hints, the in-game menu and the letter picker */
+#padHint { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); transform: translateX(-50%); display: none; gap: 6px 16px; flex-wrap: wrap; justify-content: center; width: max-content; max-width: min(560px, calc(100% - 24px)); padding: 9px 16px; border: 1px solid var(--u2-glass-border); border-radius: 14px; background: var(--u2-glass-strong); color: var(--u2-parchment); font: 600 14px/1.3 'Cinzel', serif; }
+#padHint.show { display: flex; }
+#padHint b { color: var(--u2-gold); margin-right: 5px; }
+.pad-veil { position: fixed; inset: 0; z-index: 180; display: none; align-items: center; justify-content: center; padding: 16px; overflow: auto; background: rgba(0,0,0,.65); }
+.pad-veil.visible { display: flex; }
+.pad-card { width: min(360px, 100%); max-height: 100%; overflow: auto; padding: 24px; border: 1.5px solid #FFD700; border-radius: 16px; background: linear-gradient(180deg, rgba(30,18,6,.97), rgba(10,6,2,.97)); color: #f2e0b5; font: 600 16px/1.4 'Cinzel', serif; text-align: center; }
+.pad-card h2 { margin-bottom: 10px; font-size: 26px; color: #FFD700; }
+.pad-card button { width: 100%; min-height: 46px; margin-top: 10px; padding: 0 12px; border: 1px solid #8B6914; border-radius: 12px; background: transparent; color: inherit; font: 700 16px 'Cinzel', serif; cursor: pointer; }
+.pad-card button[data-pad-on] { background: rgba(255,215,0,.16); }
+.pad-card button[hidden] { display: none; }
+.pad-card input { width: 100%; height: 28px; margin-top: 14px; accent-color: #FFD700; }
+#padKeys .pad-card { width: min(520px, 100%); }
+#padKeysText { min-height: 34px; font-size: 24px; letter-spacing: 3px; color: #FFD700; }
+#padKeysGrid { display: grid; grid-template-columns: repeat(9, 1fr); gap: 6px; }
+#padKeysGrid button { margin: 0; padding: 0; min-height: 42px; }
+#padKeysGrid button.wide { grid-column: span 3; }
+/* Title screen tools: controller, mute, full screen, install */
+@media (max-width: 380px) { #mainMenu.u2 .menu-tools { gap: 5px; } #creditsBtn { padding: 0 12px; } }
 #mainMenu.u2 .menu-tools {
   position: absolute; z-index: 1; display: flex; gap: 10px;
   top: calc(env(safe-area-inset-top, 0px) + 14px);
@@ -1760,6 +1780,7 @@ canvas { display: block; }
   }
 
   /* Bottom bar */
+  #hud.u2 #padHint { bottom: calc(env(safe-area-inset-bottom, 0px) + var(--u2-mobile-bot) + 12px); }
   #hud.u2 .mbotbar {
     display: flex; align-items: center; gap: 8px;
     position: fixed; left: 0; right: 0; bottom: 0;
@@ -1887,6 +1908,7 @@ canvas { display: block; }
 <div id="mainMenu" class="u2">
   <button id="creditsBtn" type="button">Credits</button>
   <div class="menu-tools">
+    <button id="menuPadBtn" type="button" aria-label="Controller" title="Controller"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10a5 5 0 0 1 5 5v3a3 3 0 0 1-5.4 1.8L15.5 15h-7l-1.1 1.8A3 3 0 0 1 2 15v-3a5 5 0 0 1 5-5zM7 9.5v3M5.5 11h3m7 0h.01m2-1h.01"/></svg></button>
     <button id="menuMuteBtn" type="button"><span class="note">♫</span></button>
     <button id="menuFullBtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg></button>
     <button id="menuInstallBtn" type="button" aria-label="Install the game" title="Install the game"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg></button>
@@ -2082,6 +2104,31 @@ canvas { display: block; }
   </div>
 
   <div id="statusMsg"></div>
+  <div id="padHint" aria-live="off"></div>
+</div>
+
+<!-- Controller: menu during a game -->
+<div id="gameMenu" class="pad-veil" role="dialog" aria-modal="true" aria-labelledby="gameMenuTitle">
+  <div class="pad-card">
+    <h2 id="gameMenuTitle">Paused</h2>
+    <button type="button" id="gmResume">Resume</button>
+    <button type="button" id="gmNew">New game</button>
+    <button type="button" id="gmMoves">Chronicle</button>
+    <button type="button" id="gmPad">Controller</button>
+    <button type="button" id="gmSound">Sound</button>
+    <input type="range" id="gmVolume" min="0" max="100" aria-label="Master volume">
+    <button type="button" id="gmResign">Resign</button>
+    <button type="button" id="gmQuit">Main menu</button>
+  </div>
+</div>
+
+<!-- Controller: picking letters for a name or a room code -->
+<div id="padKeys" class="pad-veil" role="dialog" aria-modal="true" aria-labelledby="padKeysTitle">
+  <div class="pad-card">
+    <h2 id="padKeysTitle">Your name</h2>
+    <div id="padKeysText"></div>
+    <div id="padKeysGrid"></div>
+  </div>
 </div>
 
 <!-- Reconnecting banner (shows when Firebase connection drops) -->
@@ -2458,10 +2505,10 @@ canvas { display: block; }
   <div class="promo-box">
     <h2>Choose Promotion</h2>
     <div class="promo-options">
-      <div class="promo-btn" data-piece="Q"><div class="promo-icon">&#9819;</div>Queen</div>
-      <div class="promo-btn" data-piece="R"><div class="promo-icon">&#9820;</div>Rook</div>
-      <div class="promo-btn" data-piece="B"><div class="promo-icon">&#9821;</div>Bishop</div>
-      <div class="promo-btn" data-piece="N"><div class="promo-icon">&#9822;</div>Knight</div>
+      <div class="promo-btn" data-pad data-piece="Q"><div class="promo-icon">&#9819;</div>Queen</div>
+      <div class="promo-btn" data-pad data-piece="R"><div class="promo-icon">&#9820;</div>Rook</div>
+      <div class="promo-btn" data-pad data-piece="B"><div class="promo-icon">&#9821;</div>Bishop</div>
+      <div class="promo-btn" data-pad data-piece="N"><div class="promo-icon">&#9822;</div>Knight</div>
     </div>
   </div>
 </div>
@@ -2634,6 +2681,12 @@ const SoundEngine = (() => {
   }
   function stopMusic() { playMusic(null); }
 
+  // A controller press may not count as a gesture for the browser: start what it blocked.
+  function unlock() {
+    if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+    if (currentBgmEl && currentBgmEl.paused) currentBgmEl.play().catch(() => {});
+  }
+
   function applyVolume() {
     if (currentBgmEl) currentBgmEl.volume = targetMusicVol();
     Object.keys(bgmEls).forEach(k => { bgmEls[k].muted = settings.muted; });
@@ -2663,6 +2716,7 @@ const SoundEngine = (() => {
     check()     { playSfx('check'); },
     checkmate() { playSfx('checkmate'); },
     gameStart() { playSfx('gameStart'); },
+    unlock,
     promotion() { playSfx('promotion'); },
     castle()    { playSfx('castle'); },
     hover()     { playSfx('hover'); },
@@ -6143,6 +6197,7 @@ function updateCaptureParticles() {
 
 // Screen shake
 function triggerScreenShake(intensity, duration) {
+  PadPlay.rumble(0.35 + intensity, 130);
   shakeIntensity = intensity;
   shakeDuration = duration;
   shakeStartTime = Date.now();
@@ -6495,6 +6550,7 @@ function animate() {
   }
 
   controls.update();
+  PadPlay.draw();
   renderFrame();
 }
 
@@ -8137,12 +8193,14 @@ function afterMove(result, callback) {
 
   if (result.status === 'check') {
     SoundEngine.check();
+    PadPlay.rumble(0.7, 200);
     const king = Chess.findKing(Chess.getCurrentTurn(), Chess.getBoard());
     if (king) showCheckHighlight(king.row, king.col);
     showStatus('Check!');
     flashCheckOverlay();
   } else if (result.status === 'checkmate') {
     SoundEngine.checkmate();
+    PadPlay.rumble(1, 500);
     const winner = Chess.getCurrentTurn() === 'w' ? 'b' : 'w';
     // Victory fanfare music for the winner
     SoundEngine.playMusic('victory');
@@ -8501,6 +8559,7 @@ async function startGame(mode, optsOrDepth) {
   if (typeof controls !== 'undefined' && controls && controls.update) controls.update();
 
   updateUI();
+  PadPlay.reset();
 
   document.getElementById('mainMenu').style.display = 'none';
   document.getElementById('hud').style.display = 'block';
@@ -8783,7 +8842,8 @@ document.getElementById('btnMenu').addEventListener('click', () => {
     SoundEngine.preloadAll();
     SoundEngine.preloadBgm();
     // If we're on the lobby (no game running), play title theme
-    if (!window.gameActive) SoundEngine.playMusic('title');
+    if (!gameActive) SoundEngine.playMusic('title');
+    SoundEngine.unlock();
   }
   ['pointerdown', 'keydown', 'touchstart'].forEach(evt => {
     document.addEventListener(evt, bootstrapAudio, { once: true, capture: true });
@@ -9104,9 +9164,263 @@ document.getElementById('btnBackMenu').addEventListener('click', () => {
 })();
 
 // ============================================================
+// GAME CONTROLLER (shared code in game-pad.js)
+// A square cursor moves over the board, always as seen from the camera.
+// Shown only while the controller is in use.
+// ============================================================
+const PadPlay = (() => {
+  const $ = (id) => document.getElementById(id);
+  const shown = (id) => $(id).classList.contains('visible');
+  const HOME = new THREE.Spherical().setFromVector3(new THREE.Vector3(0, 12, 9));
+  let pad = null, ring = null, hint = '';
+  let at = { row: 6, col: 4 };
+  let quarter = 0;                        // which side the camera is on, in quarter turns
+  let dir = { x: 0, y: 0 }, wait = 0;     // held direction, time to the next step
+  let queued = null;                      // A pressed while a piece is still moving
+  let view = null;                        // where the camera is returning to
+  let used = new Set();                   // controllers that pressed something in this local game
+  let typing = null;                      // the text field the letter picker fills
+
+  // Local duel: with two controllers in use, the first is Hyrule and the second is Ganon.
+  function players() {
+    if (gameMode !== 'pvp' || !gameActive) return 1;
+    const list = [...navigator.getGamepads()].filter((g) => g && g.connected);
+    for (const g of list) if (g.buttons.some((b) => b.pressed)) used.add(g.index);
+    return list.filter((g) => used.has(g.index)).length > 1 ? 2 : 1;
+  }
+  const seat = () => (players() > 1 && Chess.getCurrentTurn() === 'b' ? 1 : 0);
+  function mySide() {
+    if (gameMode === 'cpu') return 'w';
+    return gameMode === 'online' ? myColor : Chess.getCurrentTurn();
+  }
+  const myTurn = () => gameActive && !cpuThinking && !pendingPromotion && Chess.getCurrentTurn() === mySide();
+
+  function menu() {
+    if ($('loading-overlay')) return $('loading-overlay');
+    if ($('resumeOverlay').classList.contains('show')) return $('resumeOverlay');
+    for (const id of ['padKeys', 'promotionDialog', 'gameOver', 'gameMenu']) if (shown(id)) return $(id);
+    if ($('chronicleDrawer').classList.contains('open')) return $('moveListMobile');
+    return $('mainMenu').style.display === 'none' ? null : $('mainMenu');
+  }
+  function back() {
+    if (shown('padKeys')) closeKeys();
+    else if (shown('promotionDialog')) { hidePromotionDialog(); pendingPromotion = null; }
+    else if (shown('gameOver')) return;
+    else if (shown('gameMenu')) closeMenu();
+    else if ($('chronicleDrawer').classList.contains('open')) $('chronicleDrawer').classList.remove('open');
+    else { $('diffSelector').classList.remove('visible'); $('onlinePanel').classList.remove('visible'); }
+  }
+
+  // ----- the board -----
+  function put(row, col) {
+    if (row === at.row && col === at.col) return;
+    at = { row, col };
+    SoundEngine.hover();
+  }
+  function step(x, y) {
+    // The nearest quarter turn of the camera, with some slack so it does not flicker near 45 degrees
+    const a = Math.atan2(camera.position.x, camera.position.z);
+    const off = Math.atan2(Math.sin(a - quarter * Math.PI / 2), Math.cos(a - quarter * Math.PI / 2));
+    if (Math.abs(off) > 0.87) quarter = Math.round(a / (Math.PI / 2));
+    const c = Math.round(Math.cos(quarter * Math.PI / 2)), s = Math.round(Math.sin(quarter * Math.PI / 2));
+    const clamp = (v) => Math.max(0, Math.min(7, v));
+    put(clamp(at.row - x * s + y * c), clamp(at.col + x * c + y * s));
+  }
+  function choose(row, col) {
+    if (!myTurn()) return;
+    const piece = Chess.getBoard()[row][col];
+    if (selectedPiece && selectedMoves.some((m) => m.toRow === row && m.toCol === col)) { executePlayerMove(row, col); return; }
+    const same = selectedPiece && selectedPiece.row === row && selectedPiece.col === col;
+    if (piece && piece.color === mySide() && !same) {
+      selectPiece(row, col);
+      if (!selectedPiece) pad.rumble(0.25, 60, seat()); // this piece cannot move
+    } else deselectPiece();
+  }
+  // Next piece that can move, or next square the chosen piece can go to; left to right, near to far
+  function jump(by) {
+    if (!myTurn()) return;
+    const list = [];
+    if (selectedPiece) selectedMoves.forEach((m) => { if (!list.some((q) => q.row === m.toRow && q.col === m.toCol)) list.push({ row: m.toRow, col: m.toCol }); });
+    else Chess.getAllLegalMoves(mySide()).forEach((m) => { if (!list.some((q) => q.row === m.fromRow && q.col === m.fromCol)) list.push({ row: m.fromRow, col: m.fromCol }); });
+    if (!list.length) return;
+    const near = mySide() === 'w' ? -1 : 1, rank = (q) => near * q.row * 8 - near * q.col;
+    list.sort((p, q) => rank(p) - rank(q));
+    const i = list.findIndex((q) => q.row === at.row && q.col === at.col);
+    let n = i + by;
+    if (i < 0) { n = list.findIndex((q) => rank(q) > rank(at)); if (n < 0) n = list.length; if (by < 0) n--; }
+    n = (n + list.length) % list.length;
+    put(list[n].row, list[n].col);
+  }
+
+  function press(action, player) {
+    if (action === 'menu') { if (gameActive || gameMode === 'online') openMenu(); return; }
+    if (!gameActive) return;
+    if (action === 'view') { view = { theta: mySide() === 'b' ? Math.PI : 0 }; return; }
+    if (action === 'zoomIn' || action === 'zoomOut') return;
+    if (players() > 1 && player !== seat()) { showStatus((seat() ? 'Ganon' : 'Hyrule') + "'s turn"); return; }
+    if (action === 'select') queued = { ...at };
+    if (action === 'cancel') { queued = null; deselectPiece(); }
+    if (action === 'next') jump(1);
+    if (action === 'prev') jump(-1);
+  }
+
+  function frame(dt) {
+    if (!gameActive) return;
+    const v = pad.stick(seat()), ax = Math.abs(v.x), ay = Math.abs(v.y);
+    let x = 0, y = 0;
+    if (Math.max(ax, ay) > 0.45) { if (dir.x ? ax > ay * 0.7 : ax > ay * (dir.y ? 1.4 : 1)) x = Math.sign(v.x); else y = Math.sign(v.y); }
+    if (x !== dir.x || y !== dir.y) { dir = { x, y }; wait = 0.28; if (x || y) step(x, y); }
+    else if ((x || y) && (wait -= dt) <= 0) { wait += 0.12; step(x, y); }
+
+    if (queued && animations.length === 0) { const q = queued; queued = null; choose(q.row, q.col); }
+
+    // Camera
+    const r = [0, 1].slice(0, players()).map((p) => pad.stick(p, 'right')).sort((a, b) => Math.hypot(b.x, b.y) - Math.hypot(a.x, a.y))[0];
+    let zoom = 0;
+    for (let p = 0; p < players(); p++) zoom += pad.value('zoomOut', p) - pad.value('zoomIn', p);
+    if (r.x || r.y || zoom) view = null;
+    if (!r.x && !r.y && !zoom && !view) return;
+    const s = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
+    if (view) {
+      const k = 1 - Math.exp(-9 * dt), t = Math.atan2(Math.sin(view.theta - s.theta), Math.cos(view.theta - s.theta));
+      s.theta += t * k; s.phi += (HOME.phi - s.phi) * k; s.radius += (HOME.radius - s.radius) * k;
+      if (Math.abs(t) + Math.abs(HOME.phi - s.phi) + Math.abs(HOME.radius - s.radius) < 0.02) view = null;
+    } else { s.theta += r.x * 2.2 * dt; s.phi += r.y * 1.3 * dt; s.radius += zoom * 9 * dt; }
+    s.phi = Math.max(controls.minPolarAngle, Math.min(controls.maxPolarAngle, s.phi));
+    s.radius = Math.max(controls.minDistance, Math.min(controls.maxDistance, s.radius));
+    camera.position.setFromSpherical(s).add(controls.target);
+    camera.lookAt(controls.target);
+  }
+
+  // Every rendered frame: the cursor and the button hints
+  function draw() {
+    if (!pad) return;
+    const on = pad.active && gameActive && !menu();
+    ring.visible = on;
+    if (on) {
+      const p = boardToWorld(at.row, at.col), mine = myTurn();
+      const target = selectedPiece && selectedMoves.some((m) => m.toRow === at.row && m.toCol === at.col);
+      ring.position.set(p.x, 0.07, p.z);
+      ring.material.color.setHex(target ? 0x1E9BFF : 0xFFB000);
+      ring.material.opacity = mine ? 0.95 : 0.4;
+    }
+    let h = '';
+    if (on) {
+      const p = seat(), k = (a, t) => `<span><b>${pad.name(a, p)}</b>${t}</span>`, two = (t) => `<span><b>${pad.name('prev', p)} ${pad.name('next', p)}</b>${t}</span>`;
+      h = !myTurn() ? k('menu', 'Pause')
+        : selectedPiece ? k('select', 'Move') + k('cancel', 'Cancel') + two('Next square')
+        : k('select', 'Choose') + two('Next piece') + k('view', 'Reset view') + k('menu', 'Pause');
+    }
+    if (h !== hint) { hint = h; $('padHint').innerHTML = h; $('padHint').classList.toggle('show', !!h); }
+  }
+
+  // ----- the menu during a game -----
+  let sure = false;
+  function openMenu() {
+    sure = false; queued = null; syncMenu();
+    $('gameMenu').classList.add('visible');
+  }
+  function closeMenu() { $('gameMenu').classList.remove('visible'); }
+  function syncMenu() {
+    const s = SoundEngine.getSettings();
+    $('gmSound').textContent = s.muted ? 'Sound: off' : 'Sound: on';
+    $('gmVolume').value = Math.round(s.master * 100);
+    $('gmResign').hidden = gameMode !== 'online' || !gameActive;
+    $('gmResign').textContent = sure ? 'Resign the match?' : 'Resign';
+    $('gameMenuTitle').textContent = gameMode === 'online' ? 'Menu' : 'Paused'; // an online match does not wait
+    $('gmNew').textContent = gameMode === 'online' ? 'Ask for a rematch' : 'New game';
+    $('gmMoves').hidden = getComputedStyle($('btnChronicleOpen').parentNode).display === 'none'; // wide screens always show it
+  }
+
+  // ----- letters for the name and the room code -----
+  function openKeys(input) {
+    typing = input;
+    $('padKeysTitle').textContent = input.id === 'onlineCodeInput' ? 'Room code' : 'Your name';
+    $('padKeys').classList.add('visible'); showText();
+  }
+  function closeKeys() { $('padKeys').classList.remove('visible'); typing = null; }
+  function showText() { $('padKeysText').textContent = typing.value || '…'; }
+  function type(k) {
+    if (k === 'Done') { closeKeys(); return; }
+    let v = typing.value;
+    if (k === 'Delete') v = v.slice(0, -1);
+    else if (v.length < typing.maxLength) v += k === 'Space' ? ' ' : (typing.id === 'onlineNameInput' && v && !v.endsWith(' ') ? k.toLowerCase() : k);
+    typing.value = v; typing.dispatchEvent(new Event('input', { bubbles: true })); showText();
+  }
+
+  function init() {
+    if (!window.GamePad) return;
+    ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.58, 0.70, 4, 1, Math.PI / 4),
+      new THREE.MeshBasicMaterial({ color: 0xFFD700, transparent: true, side: THREE.DoubleSide, depthWrite: false, depthTest: false, toneMapped: false, fog: false })
+    );
+    ring.rotation.x = -Math.PI / 2; ring.renderOrder = 1000; ring.visible = false;
+    scene.add(ring); // not in effectsGroup: clicks are tested against that
+
+    pad = GamePad.setup({
+      id: 'hyrule-chess',
+      actions: [
+        { id: 'select', label: 'Choose and move', button: 0 },
+        { id: 'cancel', label: 'Cancel', button: 1 },
+        { id: 'prev', label: 'Previous piece or square', button: 4 },
+        { id: 'next', label: 'Next piece or square', button: 5 },
+        { id: 'zoomOut', label: 'Zoom out', button: 6 },
+        { id: 'zoomIn', label: 'Zoom in', button: 7 },
+        { id: 'view', label: 'Reset view', button: 3 },
+        { id: 'menu', label: 'Menu', button: 9 },
+      ],
+      players, menu, back, press, frame, first: '#btnPvP',
+      lost: () => { if (gameActive) openMenu(); },
+      theme: { bg: '#1a0e00', fg: '#f2e0b5', border: '1px solid #8B6914', radius: '14px', font: "'Cinzel', serif", accent: '#FFD700', onAccent: '#1a0e00' },
+    });
+    pad.onActive((on) => {
+      if (!on) return;
+      SoundEngine.preloadAll();
+      if (!gameActive) SoundEngine.playMusic('title');
+    });
+    document.addEventListener('focusin', (e) => { if (pad.active && e.target.matches && e.target.matches('button, a')) SoundEngine.hover(); });
+
+    $('menuPadBtn').addEventListener('click', () => pad.settings());
+    $('gmResume').addEventListener('click', closeMenu);
+    $('gmPad').addEventListener('click', () => pad.settings());
+    $('gmNew').addEventListener('click', () => { closeMenu(); $('btnNewGame').click(); });
+    $('gmQuit').addEventListener('click', () => { closeMenu(); $('btnMenu').click(); });
+    $('gmMoves').addEventListener('click', () => { closeMenu(); $('chronicleDrawer').classList.add('open'); });
+    $('gmSound').addEventListener('click', () => { $('railMuteBtn').click(); syncMenu(); });
+    $('gmVolume').addEventListener('input', () => { $('railMasterSlider').value = $('gmVolume').value; $('railMasterSlider').dispatchEvent(new Event('input')); });
+    $('gmResign').addEventListener('click', () => {
+      if (!sure) { sure = true; syncMenu(); return; }
+      closeMenu(); NetClient.sendResign().catch((e) => console.warn('resign failed', e));
+    });
+    window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pad.isSettingsOpen) { if (shown('padKeys')) closeKeys(); else if (shown('gameMenu')) closeMenu(); } });
+
+    for (const k of [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789', 'Space', 'Delete', 'Done']) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = k; if (k.length > 1) b.className = 'wide';
+      b.addEventListener('click', () => type(k));
+      $('padKeysGrid').append(b);
+    }
+    for (const id of ['onlineNameInput', 'onlineCodeInput']) $(id).addEventListener('click', () => { if (pad.active) openKeys($(id)); });
+  }
+
+  function reset() { // a new game
+    at = { row: mySide() === 'b' ? 1 : 6, col: 4 };
+    quarter = 0; queued = null; view = null; used = new Set();
+    closeMenu();
+  }
+
+  return {
+    init, draw, reset,
+    rumble(s, ms) { if (pad) for (let p = 0; p < players(); p++) pad.rumble(s, ms, p); },
+    get pad() { return pad; }, get cursor() { return { ...at }; },
+  };
+})();
+
+// ============================================================
 // INIT
 // ============================================================
 initThree();
+PadPlay.init();
 initSceneEditor();
 MaterialEditor.init();
 </script>
