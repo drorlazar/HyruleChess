@@ -205,7 +205,7 @@
       if (presses.length) { use(true); begun = true; }
       const root = top();
       if (root !== inMenu) { // what is held across the change belongs to the old screen
-        inMenu = root; if (!mark?.isConnected) unmark();
+        inMenu = root; if (!root || !mark?.isConnected) unmark();
         for (const g of pads) g.buttons.forEach((b, i) => { if (down(b) && !presses.some((q) => q[0] === g && q[1] === i)) set(eaten, g.index).add(i); });
         move = { x: mx, y: my, t: now + FIRST }; if (root && active && !wait) { const l = list(root); if (!l.includes(mark)) { const e = start(l, root); if (e) go(e); } }
       }
