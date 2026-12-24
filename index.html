@@ -847,6 +847,17 @@ canvas { display: block; }
   padding: 24px;
   -webkit-font-smoothing: antialiased;
 }
+/* Credits */
+#creditsBtn{position:absolute;z-index:1;top:calc(env(safe-area-inset-top,0px) + 14px);left:calc(env(safe-area-inset-left,0px) + 14px);height:44px;padding:0 18px;border-radius:22px;border:1px solid var(--u2-glass-border);background:rgba(0,0,0,.35);color:var(--u2-gold);font:600 14px 'Cinzel',serif;cursor:pointer}
+#creditsBtn[hidden]{display:none}
+#creditsBox{box-sizing:border-box;width:min(400px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;margin:auto;padding:24px;background:#1a0e00;color:#f2e0b5;border:1px solid #8B6914;border-radius:14px;font:500 16px/1.5 'Cinzel',serif;text-align:center;touch-action:auto}
+#creditsBox::backdrop{background:rgba(0,0,0,.66)}
+#creditsBox h2{margin:0 0 12px;font:700 26px/1.2 'Cinzel',serif;color:#FFD700;letter-spacing:0}
+#creditsBox p{margin:0 0 12px;font-size:16px;color:#f2e0b5}
+#creditsBox p.small{font-size:14px}
+#creditsBox a,#creditsBox button{box-sizing:border-box;display:grid;place-items:center;width:100%;min-height:46px;margin-top:12px;padding:0 14px;border:1px solid #8B6914;border-radius:min(14px,14px);background:transparent;color:#f2e0b5;font:700 16px 'Cinzel',serif;text-decoration:none;cursor:pointer;touch-action:manipulation}
+#creditsBox a{background:#FFD700;color:#1a0e00}
+#creditsBox :focus-visible,#creditsBtn:focus-visible{outline:3px solid #FFD700;outline-offset:3px}
 /* Title screen tools: mute, full screen, install */
 #mainMenu.u2 .menu-tools {
   position: absolute; z-index: 1; display: flex; gap: 10px;
@@ -1874,6 +1885,7 @@ canvas { display: block; }
 
 <!-- Main Menu (UI v2) -->
 <div id="mainMenu" class="u2">
+  <button id="creditsBtn" type="button">Credits</button>
   <div class="menu-tools">
     <button id="menuMuteBtn" type="button"><span class="note">♫</span></button>
     <button id="menuFullBtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg></button>
@@ -1940,6 +1952,23 @@ canvas { display: block; }
     <button data-ver="2">v2 Switch</button>
   </div>
 </div>
+
+<dialog id="creditsBox" aria-labelledby="creditsTitle">
+  <h2 id="creditsTitle">Hyrule Chess</h2>
+  <p>Created by <b>Dror Lazar</b></p>
+  <p class="small">A non-commercial fan game. The Legend of Zelda and its characters belong to Nintendo, which has no part in this game.</p><p class="small">Built with three.js (MIT). Font: Cinzel (Open Font License).</p>
+  <a href="https://drorlazar.vercel.app" target="_blank" rel="noopener">drorlazar.vercel.app</a>
+  <button type="button" id="creditsClose">Close</button>
+</dialog>
+<script>
+(() => { // credits: presses and keys in here are not game input
+  const box = document.getElementById('creditsBox'), btn = document.getElementById('creditsBtn');
+  for (const n of [box, btn]) for (const e of ['pointerdown', 'pointerup', 'mousedown', 'touchstart', 'touchmove', 'touchend', 'keydown', 'keyup', 'click']) n.addEventListener(e, v => v.stopPropagation());
+  btn.addEventListener('click', () => box.showModal());
+  document.getElementById('creditsClose').addEventListener('click', () => box.close());
+  box.addEventListener('click', e => { if (e.target === box) { const r = box.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) box.close(); } });
+})();
+</script>
 
 <!-- HUD (UI v2) -->
 <div id="hud" class="u2">
