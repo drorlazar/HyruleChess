@@ -1,0 +1,37 @@
+{
+  "name": "Hyrule Chess",
+  "short_name": "Hyrule Chess",
+  "description": "The Battle for the Triforce: 3D chess, Hyrule against Ganon's forces.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ],
+  "background_color": "#000000",
+  "theme_color": "#1a0e00",
+  "categories": [
+    "games"
+  ],
+  "icons": [
+    {
+      "src": "assets/app-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/app-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/app-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

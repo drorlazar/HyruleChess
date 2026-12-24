@@ -7,7 +7,11 @@
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="assets/favicon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="assets/favicon.png">
-<link rel="apple-touch-icon" sizes="180x180" href="assets/favicon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/app-180.png">
+<meta name="apple-mobile-web-app-title" content="Hyrule Chess">
+<!-- install, full screen: loaded early, the browser offers installing only once -->
+<script src="game-app.js"></script>
 <meta name="theme-color" content="#1a0e00">
 <!-- counter.dev analytics (privacy-friendly, no cookies) -->
 <script src="https://cdn.counter.dev/script.js" data-id="b3d284cd-1f4f-48d9-900c-c63b1d8fa0ca" data-utcoffset="3"></script>
@@ -842,6 +846,31 @@ canvas { display: block; }
   font-family: 'MedievalSharp', 'Cinzel', serif;
   padding: 24px;
   -webkit-font-smoothing: antialiased;
+}
+/* Title screen tools: mute, full screen, install */
+#mainMenu.u2 .menu-tools {
+  position: absolute; z-index: 1; display: flex; gap: 10px;
+  top: calc(env(safe-area-inset-top, 0px) + 14px);
+  right: calc(env(safe-area-inset-right, 0px) + 14px);
+}
+#mainMenu.u2 .menu-tools button {
+  position: relative; width: 44px; height: 44px; padding: 0; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--u2-glass-border); background: rgba(0,0,0,.35);
+  color: var(--u2-gold); font-family: inherit; font-size: 22px; line-height: 1;
+  cursor: pointer; transition: all .12s; -webkit-tap-highlight-color: transparent;
+}
+#mainMenu.u2 .menu-tools button[hidden] { display: none; }
+#mainMenu.u2 .menu-tools button:hover,
+#mainMenu.u2 .menu-tools button:focus-visible { border-color: var(--u2-gold); box-shadow: var(--u2-glow); outline: none; }
+#mainMenu.u2 .menu-tools svg {
+  width: 20px; height: 20px; fill: none; stroke: currentColor;
+  stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+#mainMenu.u2 .menu-tools .muted { color: #888; border-color: rgba(136,136,136,.5); }
+#mainMenu.u2 .menu-tools .muted::after {
+  content: ''; position: absolute; left: 9px; right: 9px; top: 50%; height: 2px;
+  background: #888; transform: rotate(-45deg);
 }
 #mainMenu.u2 .triforce {
   width: 120px; height: 110px; position: relative; margin: 0;
@@ -1845,6 +1874,11 @@ canvas { display: block; }
 
 <!-- Main Menu (UI v2) -->
 <div id="mainMenu" class="u2">
+  <div class="menu-tools">
+    <button id="menuMuteBtn" type="button"><span class="note">♫</span></button>
+    <button id="menuFullBtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg></button>
+    <button id="menuInstallBtn" type="button" aria-label="Install the game" title="Install the game"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg></button>
+  </div>
   <div class="triforce">
     <div class="triforce-piece"></div>
     <div class="triforce-piece"></div>
@@ -2449,6 +2483,7 @@ const SoundEngine = (() => {
   };
 
   let ctx = null;
+  let sfxOut = null;  // every effect goes through it, so mute also stops one that is already playing
   const buffers = {}; // sfx name -> AudioBuffer | 'loading' | 'error'
   const bgmEls = {};  // bgm name -> HTMLAudioElement
   let currentBgmName = null;
@@ -2513,7 +2548,9 @@ const SoundEngine = (() => {
       src.buffer = buf;
       const g = c.createGain();
       g.gain.value = (SFX_GAIN[name] || 0.6) * settings.master;
-      src.connect(g); g.connect(c.destination);
+      if (!sfxOut) { sfxOut = c.createGain(); sfxOut.connect(c.destination); }
+      sfxOut.gain.value = 1;
+      src.connect(g); g.connect(sfxOut);
       src.start();
     } catch (e) { console.warn('playSfx error', e); }
   }
@@ -2524,6 +2561,7 @@ const SoundEngine = (() => {
     a.loop = (name !== 'victory');
     a.preload = 'auto';
     a.volume = 0;
+    a.muted = settings.muted; // iPhone ignores .volume, not .muted
     bgmEls[name] = a;
     return a;
   }
@@ -2554,12 +2592,11 @@ const SoundEngine = (() => {
     currentBgmName = name;
     currentBgmEl = newEl;
 
-    const finalVol = targetMusicVol();
     const start = performance.now();
     fadeTimer = setInterval(() => {
       const t = Math.min(1, (performance.now() - start) / fadeMs);
       if (oldEl) oldEl.volume = Math.max(0, (1 - t) * oldFromVol);
-      if (newEl) newEl.volume = t * finalVol;
+      if (newEl) newEl.volume = t * targetMusicVol(); // read each time: mute or volume may change mid-fade
       if (t >= 1) {
         clearInterval(fadeTimer); fadeTimer = null;
         if (oldEl) { try { oldEl.pause(); oldEl.currentTime = 0; } catch (e) {} }
@@ -2570,6 +2607,8 @@ const SoundEngine = (() => {
 
   function applyVolume() {
     if (currentBgmEl) currentBgmEl.volume = targetMusicVol();
+    Object.keys(bgmEls).forEach(k => { bgmEls[k].muted = settings.muted; });
+    if (sfxOut) sfxOut.gain.value = settings.muted ? 0 : 1;
   }
   function setMaster(v) {
     settings.master = Math.max(0, Math.min(1, v));
@@ -8625,6 +8664,7 @@ document.getElementById('btnMenu').addEventListener('click', () => {
   const railMuteBtn  = document.getElementById('railMuteBtn');
   const railSlider   = document.getElementById('railMasterSlider');
   const mobileMute   = document.getElementById('btnMobileMute');
+  const menuMute     = document.getElementById('menuMuteBtn');
 
   function syncAudioUI() {
     const s = SoundEngine.getSettings();
@@ -8634,6 +8674,11 @@ document.getElementById('btnMenu').addEventListener('click', () => {
     if (railSlider) railSlider.value = v;
     if (railAudio)  railAudio.classList.toggle('muted', s.muted);
     if (mobileMute) mobileMute.classList.toggle('muted', s.muted);
+    if (menuMute) {
+      menuMute.classList.toggle('muted', s.muted);
+      menuMute.title = s.muted ? 'Turn sound on (M)' : 'Mute (M)';
+      menuMute.setAttribute('aria-label', s.muted ? 'Turn sound on' : 'Mute');
+    }
   }
   syncAudioUI();
 
@@ -8655,8 +8700,30 @@ document.getElementById('btnMenu').addEventListener('click', () => {
   bindMute(muteBtn);
   bindMute(railMuteBtn);
   bindMute(mobileMute);
+  bindMute(menuMute);
   bindSlider(slider);
   bindSlider(railSlider);
+
+  // ----- Title screen: full screen and install (logic in game-app.js) -----
+  const menuFull = document.getElementById('menuFullBtn');
+  const menuInstall = document.getElementById('menuInstallBtn');
+  function syncAppUI() {
+    const full = GameApp.isFull;
+    menuFull.querySelector('path').setAttribute('d', full
+      ? 'M9 4v5H4m16 0h-5V4m0 16v-5h5M4 15h5v5' : 'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5');
+    menuFull.title = full ? 'Leave full screen' : 'Full screen';
+    menuFull.setAttribute('aria-label', menuFull.title);
+    menuFull.hidden = GameApp.asApp && !GameApp.canFull;
+    menuInstall.hidden = !GameApp.canInstall;
+  }
+  GameApp.theme({
+    bg: '#1a0e00', fg: '#f2e0b5', border: '1px solid #8B6914', radius: '14px',
+    font: "'Cinzel', serif", accent: '#FFD700', onAccent: '#1a0e00',
+  });
+  GameApp.onChange(syncAppUI);
+  menuFull.addEventListener('click', () => GameApp.toggleFull());
+  menuInstall.addEventListener('click', () => GameApp.install());
+  syncAppUI();
 
   // 'M' keyboard shortcut
   document.addEventListener('keydown', (e) => {
@@ -8669,7 +8736,7 @@ document.getElementById('btnMenu').addEventListener('click', () => {
 
   // ----- UI sound hooks (button hover + click via event delegation) -----
   // Selectors that should produce a hover tick + click sound
-  const HOVER_SEL = '.menu-btn, .diff-btn, .online-btn, .rail-btn, .mbtn, #btnChronicleOpen, #audioMuteBtn, .promo-btn, #gameOver button, #btnCopyCode';
+  const HOVER_SEL = '.menu-btn, .menu-tools button, .diff-btn, .online-btn, .rail-btn, .mbtn, #btnChronicleOpen, #audioMuteBtn, .promo-btn, #gameOver button, #btnCopyCode';
   document.addEventListener('pointerenter', (e) => {
     const t = e.target;
     if (t && t.matches && t.matches(HOVER_SEL)) SoundEngine.hover();
