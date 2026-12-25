@@ -14,6 +14,8 @@
 <script src="game-app.js"></script>
 <!-- game controllers -->
 <script src="game-pad.js"></script>
+<!-- Hebrew: all of it is in this file -->
+<script src="he.js"></script>
 <meta name="theme-color" content="#1a0e00">
 <!-- counter.dev analytics (privacy-friendly, no cookies) -->
 <script src="https://cdn.counter.dev/script.js" data-id="b3d284cd-1f4f-48d9-900c-c63b1d8fa0ca" data-utcoffset="3"></script>
@@ -852,6 +854,9 @@ canvas { display: block; }
 /* Credits */
 #creditsBtn{position:absolute;z-index:1;top:calc(env(safe-area-inset-top,0px) + 14px);left:calc(env(safe-area-inset-left,0px) + 14px);height:44px;padding:0 18px;border-radius:22px;border:1px solid var(--u2-glass-border);background:rgba(0,0,0,.35);color:var(--u2-gold);font:600 14px 'Cinzel',serif;cursor:pointer}
 #creditsBtn[hidden]{display:none}
+#langBtn{position:absolute;z-index:1;top:calc(env(safe-area-inset-top,0px) + 66px);left:calc(env(safe-area-inset-left,0px) + 14px);height:44px;min-width:84px;padding:0 18px;border-radius:22px;border:1px solid var(--u2-glass-border);background:rgba(0,0,0,.35);color:var(--u2-gold);font:600 14px 'Cinzel',serif;cursor:pointer}
+@media (max-width: 600px), (max-height: 500px) { #mainMenu:has(#onlinePanel.visible) #langBtn { display: none; } } /* the open panel needs the room */
+#langBtn:focus-visible{outline:3px solid #FFD700;outline-offset:3px}
 #creditsBox{box-sizing:border-box;width:min(400px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;margin:auto;padding:24px;background:#1a0e00;color:#f2e0b5;border:1px solid #8B6914;border-radius:14px;font:500 16px/1.5 'Cinzel',serif;text-align:center;touch-action:auto}
 #creditsBox::backdrop{background:rgba(0,0,0,.66)}
 #creditsBox h2{margin:0 0 12px;font:700 26px/1.2 'Cinzel',serif;color:#FFD700;letter-spacing:0}
@@ -1666,7 +1671,7 @@ canvas { display: block; }
   #mainMenu.u2 .triforce-piece:nth-child(1) { left: 22px; }
   #mainMenu.u2 .triforce-piece:nth-child(2) { top: 38px; }
   #mainMenu.u2 .triforce-piece:nth-child(3) { top: 38px; left: 44px; }
-  #mainMenu.u2 .title { font-size: 48px; letter-spacing: 3px; }
+  #mainMenu.u2 .title { font-size: min(48px, 11.6vw); letter-spacing: 3px; white-space: nowrap; text-align: center; } /* one line down to 360px wide phones */
   #mainMenu.u2 .subtitle { font-size: 11px; letter-spacing: 5px; }
   #mainMenu.u2 .lobby-modes {
     flex-direction: column; gap: 10px; margin-top: 18px;
@@ -1896,6 +1901,48 @@ canvas { display: block; }
     top: calc(env(safe-area-inset-top, 0px) + var(--u2-mobile-top) + 50px);
   }
 }
+/* ============================================================
+   PHONE ON ITS SIDE: the lobby in one screen, scrolling when a panel is open
+   ============================================================ */
+@media (orientation: landscape) and (max-height: 500px) {
+  #mainMenu.u2 { justify-content: flex-start; gap: 8px; overflow-y: auto; padding: calc(env(safe-area-inset-top, 0px) + 12px) 16px 12px; }
+  #mainMenu.u2 > * { flex-shrink: 0; }
+  #mainMenu.u2 > .triforce { margin-top: auto; }
+  #mainMenu.u2 > .model-version-toggle { margin-top: 6px; margin-bottom: auto; }
+  #mainMenu.u2 .triforce { width: 60px; height: 52px; }
+  #mainMenu.u2 .triforce-piece { border-left-width: 15px; border-right-width: 15px; border-bottom-width: 26px; }
+  #mainMenu.u2 .triforce-piece:nth-child(1) { left: 15px; }
+  #mainMenu.u2 .triforce-piece:nth-child(2) { top: 26px; }
+  #mainMenu.u2 .triforce-piece:nth-child(3) { top: 26px; left: 30px; }
+  #mainMenu.u2 .title { font-size: 44px; letter-spacing: 3px; }
+  #mainMenu.u2 .subtitle { font-size: 11px; letter-spacing: 5px; }
+  #mainMenu.u2 .lobby-modes { flex-direction: row; flex-wrap: nowrap; gap: 10px; margin-top: 8px; width: 100%; max-width: 640px; }
+  #mainMenu.u2 .menu-btn { flex: 1 1 0; width: auto; min-width: 0; padding: 12px 8px; flex-direction: column; gap: 5px; justify-content: center; text-align: center; }
+  #mainMenu.u2 .menu-btn .mode-icon { font-size: 26px; }
+  #mainMenu.u2 .menu-btn .mode-name { font-size: 19px; }
+  #mainMenu.u2 .menu-btn .mode-sub { font-size: 11px; letter-spacing: 1px; }
+  /* an open panel needs the room: the emblem and the models switch step aside */
+  #mainMenu.u2:has(#diffSelector.visible, #onlinePanel.visible) :is(.triforce, .subtitle, .model-version-toggle) { display: none; }
+  #mainMenu.u2:has(#diffSelector.visible, #onlinePanel.visible) > .title { margin-top: auto; }
+  #mainMenu.u2 > :is(#diffSelector, #onlinePanel).visible { margin-bottom: auto; }
+}
+/* ============================================================
+   HEBREW (he.js). The letters join the game's own font families; Latin letters and digits keep theirs.
+   Words run right to left. The board, both sides' panels and the move list stay where they are.
+   ============================================================ */
+@font-face { font-family: 'MedievalSharp'; font-weight: 400; font-display: swap; src: url(assets/fonts/suez-one-hebrew-400-normal.woff2) format('woff2'); unicode-range: U+0590-05FF, U+FB1D-FB4F; }
+@font-face { font-family: 'Cinzel'; font-weight: 500; font-display: swap; src: url(assets/fonts/frank-ruhl-libre-hebrew-500-normal.woff2) format('woff2'); size-adjust: 120%; unicode-range: U+0590-05FF, U+FB1D-FB4F; }
+@font-face { font-family: 'Cinzel'; font-weight: 600; font-display: swap; src: url(assets/fonts/frank-ruhl-libre-hebrew-700-normal.woff2) format('woff2'); size-adjust: 116%; unicode-range: U+0590-05FF, U+FB1D-FB4F; }
+@font-face { font-family: 'Cinzel'; font-weight: 700; font-display: swap; src: url(assets/fonts/frank-ruhl-libre-hebrew-700-normal.woff2) format('woff2'); size-adjust: 116%; unicode-range: U+0590-05FF, U+FB1D-FB4F; }
+html[lang=he] body { direction: ltr; }
+html[lang=he] :is(.menu-btn, .diff-btn, #langBtn, #creditsBtn, #creditsBox, #onlinePanel, .model-version-toggle, .rail-header, .rail-section-title, .rail-btn, .turn-pill, .mname, .vs-label, .last-move-ticker, .drawer-title, #statusMsg, #padHint, .pad-card, #reconnectBanner, #resumeOverlay, #promotionDialog, #gameOver, #loading-overlay, .checkmate-label, .subtitle, label, [data-game-app]) { direction: rtl; }
+html[lang=he] :is(.menu-btn, .diff-btn, label, .online-btn, .subtitle, .rail-name, .rail-status, .rail-section-title, .rail-game-legend, .rail-btn, .turn-pill, .mname, .vs-label, .last-move-ticker, .drawer-title, #statusMsg, .pad-card, #reconnectBanner, #resumeOverlay, #promotionDialog, #gameOver, .checkmate-label, .label, .waiting, .code-copy-btn, .lbl, .model-version-toggle button) :not([translate=no]), html[lang=he] :is(.mode-name, .mode-sub, .diff-btn, label, .online-btn, .subtitle, .rail-name, .rail-status, .rail-game-legend, .rail-btn, .mname, .vs-label, .drawer-title, #statusMsg, .checkmate-label, .label, .waiting, .code-copy-btn, .lbl, .model-version-toggle button) { letter-spacing: 0 !important; }
+html[lang=he] :is(#onlineCodeInput, .moves-scroll) { direction: ltr; }
+html[lang=he] #onlinePanel label { text-align: right; }
+html[lang=he] input[type=range] { direction: ltr; }
+html[lang=he] #hud.u2 .moves-scroll:empty::before { content: "עוד אין מהלכים."; display: block; direction: rtl; font-style: normal; }
+html[lang=he] :is(.menu-btn small, .subtitle, .rail-status, .diff-label) { letter-spacing: 0; }
+html[lang=he] #padHint b { margin-right: 0; margin-left: 5px; }
 </style>
 </head>
 <body>
@@ -1909,6 +1956,7 @@ canvas { display: block; }
 <!-- Main Menu (UI v2) -->
 <div id="mainMenu" class="u2">
   <button id="creditsBtn" type="button">Credits</button>
+  <button id="langBtn" type="button" translate="no">עברית</button>
   <div class="menu-tools">
     <button id="menuPadBtn" type="button" aria-label="Controller" title="Controller"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10a5 5 0 0 1 5 5v3a3 3 0 0 1-5.4 1.8L15.5 15h-7l-1.1 1.8A3 3 0 0 1 2 15v-3a5 5 0 0 1 5-5zM7 9.5v3M5.5 11h3m7 0h.01m2-1h.01"/></svg></button>
     <button id="menuMuteBtn" type="button"><span class="note">♫</span></button>
@@ -1964,7 +2012,7 @@ canvas { display: block; }
     <button class="online-btn" id="btnResumeRoom">Resume room</button>
     <div id="roomCodeDisplay">
       <div class="label">Share this code with your friend</div>
-      <div class="code" id="roomCodeValue">—————</div>
+      <div class="code" id="roomCodeValue" translate="no" dir="ltr">—————</div>
       <button class="code-copy-btn" id="btnCopyCode">Copy code</button>
       <div class="waiting">Waiting for opponent…</div>
     </div>
@@ -2043,7 +2091,7 @@ canvas { display: block; }
     <div class="rail-game">
       <div class="rail-game-legend">⚜ GAME ⚜</div>
       <div class="rail-section-title"><span>Chronicle</span><span class="n" data-slot="move-num">Move 1</span></div>
-      <div class="moves-scroll" id="moveList"></div>
+      <div class="moves-scroll" id="moveList" translate="no"></div>
       <div class="rail-audio" id="railAudio">
         <button class="rail-mute-btn" id="railMuteBtn" title="Mute (M)" aria-label="Mute toggle">
           <span class="ico-on">♫</span>
@@ -2104,7 +2152,7 @@ canvas { display: block; }
   <div class="chronicle-drawer" id="chronicleDrawer">
     <div class="drawer-handle"></div>
     <div class="drawer-title">Chronicle</div>
-    <div class="moves-scroll" id="moveListMobile"></div>
+    <div class="moves-scroll" id="moveListMobile" translate="no"></div>
   </div>
 
   <div id="statusMsg"></div>
@@ -2121,6 +2169,7 @@ canvas { display: block; }
     <button type="button" id="gmPad">Controller</button>
     <button type="button" id="gmSound">Sound</button>
     <input type="range" id="gmVolume" min="0" max="100" aria-label="Master volume">
+    <button type="button" id="gmLang" translate="no">עברית</button>
     <button type="button" id="gmResign">Resign</button>
     <button type="button" id="gmQuit">Main menu</button>
   </div>
@@ -2130,7 +2179,7 @@ canvas { display: block; }
 <div id="padKeys" class="pad-veil" role="dialog" aria-modal="true" aria-labelledby="padKeysTitle">
   <div class="pad-card">
     <h2 id="padKeysTitle">Your name</h2>
-    <div id="padKeysText"></div>
+    <div id="padKeysText" translate="no"></div>
     <div id="padKeysGrid"></div>
   </div>
 </div>
@@ -2161,8 +2210,8 @@ canvas { display: block; }
 </div>
 
 <!-- Scene Editor (toggle with E) -->
-<button id="sceneEditorToggle" class="u2" title="Toggle Scene Editor (E)">✦ Edit Scene</button>
-<div id="sceneEditor">
+<button id="sceneEditorToggle" class="u2" translate="no" title="Toggle Scene Editor (E)">✦ Edit Scene</button>
+<div id="sceneEditor" translate="no">
   <h2>Scene Editor</h2>
   <div class="hint">Press <b>E</b> to toggle. Changes auto-save. Use <b>Copy as JS</b> to paste into source.</div>
   <div class="toast" id="seToast">Copied!</div>
@@ -2395,8 +2444,8 @@ canvas { display: block; }
 </div>
 
 <!-- Material Editor (toggle with U) -->
-<button id="materialEditorToggle" class="u2" title="Toggle Material Editor (U)">✦ Materials</button>
-<div id="materialEditor">
+<button id="materialEditorToggle" class="u2" translate="no" title="Toggle Material Editor (U)">✦ Materials</button>
+<div id="materialEditor" translate="no">
   <h2>Material Editor</h2>
   <div class="hint">Press <b>U</b> to toggle. Click a piece mesh to pick its material, then tweak. Changes auto-save per model version.</div>
   <div class="toast" id="meToast">Copied!</div>
@@ -8375,8 +8424,10 @@ function updateUI() {
     if (myColor === 'w') { nameW = myName || 'You'; nameB = opponentName || 'Ganon'; }
     else                 { nameW = opponentName || 'Hyrule'; nameB = myName || 'You'; }
   }
-  document.querySelectorAll('[data-slot="name-w"], [data-slot="mname-w"]').forEach(el => el.textContent = nameW);
-  document.querySelectorAll('[data-slot="name-b"], [data-slot="mname-b"]').forEach(el => el.textContent = nameB);
+  // a real player's name is never translated
+  const showName = (el, n) => { el.translate = HE.KNOWN.includes(n); el.textContent = n; };
+  document.querySelectorAll('[data-slot="name-w"], [data-slot="mname-w"]').forEach(el => showName(el, nameW));
+  document.querySelectorAll('[data-slot="name-b"], [data-slot="mname-b"]').forEach(el => showName(el, nameB));
 
   // ----- Turn indicator (pill + active rails/slabs) -----
   const turnPill = document.getElementById('turnIndicator');
@@ -8705,7 +8756,7 @@ document.getElementById('btnNewGame').addEventListener('click', () => {
 
 document.getElementById('btnResign').addEventListener('click', () => {
   if (gameMode !== 'online' || !gameActive) return;
-  if (!confirm('Resign the match?')) return;
+  if (!confirm(HE.tr('Resign the match?'))) return;
   NetClient.sendResign().catch(e => console.warn('resign failed', e));
   // Local game-over will fire from onResign handler
 });
@@ -8821,6 +8872,13 @@ document.getElementById('btnMenu').addEventListener('click', () => {
   menuInstall.addEventListener('click', () => GameApp.install());
   syncAppUI();
 
+  // ----- Language: the button carries the other language's name -----
+  for (const id of ['langBtn', 'gmLang']) {
+    const b = document.getElementById(id);
+    b.addEventListener('click', (e) => { e.stopPropagation(); HE.toggle(); });
+    HE.onChange((l) => { b.textContent = l === 'he' ? 'English' : 'עברית'; b.lang = l === 'he' ? 'en' : 'he'; });
+  }
+
   // 'M' keyboard shortcut
   document.addEventListener('keydown', (e) => {
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
@@ -8832,7 +8890,7 @@ document.getElementById('btnMenu').addEventListener('click', () => {
 
   // ----- UI sound hooks (button hover + click via event delegation) -----
   // Selectors that should produce a hover tick + click sound
-  const HOVER_SEL = '.menu-btn, .menu-tools button, .diff-btn, .online-btn, .rail-btn, .mbtn, #btnChronicleOpen, #audioMuteBtn, .promo-btn, #gameOver button, #btnCopyCode';
+  const HOVER_SEL = '.menu-btn, .menu-tools button, #langBtn, .diff-btn, .online-btn, .rail-btn, .mbtn, #btnChronicleOpen, #audioMuteBtn, .promo-btn, #gameOver button, #btnCopyCode';
   document.addEventListener('pointerenter', (e) => {
     const t = e.target;
     if (t && t.matches && t.matches(HOVER_SEL)) SoundEngine.hover();
@@ -8894,7 +8952,8 @@ document.getElementById('btnBackMenu').addEventListener('click', () => {
   const errorEl = document.getElementById('onlineError');
 
   function showError(msg) {
-    errorEl.textContent = msg || '';
+    // an error the game does not know (from Firebase or the browser) gets a plain Hebrew line
+    errorEl.textContent = msg && HE.lang === 'he' && HE.tr(msg) === msg ? 'משהו השתבש. נסו שוב.' : msg || '';
   }
 
   function resetPanel() {
@@ -9161,7 +9220,7 @@ document.getElementById('btnBackMenu').addEventListener('click', () => {
   } catch (e) {
     console.warn('[autoResume] failed:', e);
     if (titleEl) titleEl.textContent = 'Could not reconnect';
-    setStatus(e && e.message ? e.message : 'Unknown error');
+    setStatus(e && e.message && HE.tr(e.message) !== e.message || HE.lang !== 'he' && e && e.message ? e.message : 'Unknown error');
     // Leave overlay visible for 1.5s so user sees the error, then fall through
     setTimeout(() => {
       hide();
@@ -9345,7 +9404,17 @@ const PadPlay = (() => {
   function openKeys(input) {
     typing = input;
     $('padKeysTitle').textContent = input.id === 'onlineCodeInput' ? 'Room code' : 'Your name';
+    fillKeys(HE.lang === 'he' && input.id === 'onlineNameInput' ? 'אבגדהוזחטיכלמנסעפצקרשתךםןףץ' : 'ABCDEFGHIJKLMNOPQRSTUVWXYZ');
     $('padKeys').classList.add('visible'); showText();
+  }
+  function fillKeys(letters) {
+    if (fillKeys.now === letters) return; fillKeys.now = letters; $('padKeysGrid').replaceChildren(); $('padKeysGrid').dir = letters[0] === 'A' ? 'ltr' : 'rtl';
+    for (const k of [...letters + '0123456789', 'Space', 'Delete', 'Done']) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = k; if (k.length > 1) b.className = 'wide';
+      b.addEventListener('click', () => type(k));
+      $('padKeysGrid').append(b);
+    }
   }
   function closeKeys() { $('padKeys').classList.remove('visible'); typing = null; }
   function showText() { $('padKeysText').textContent = typing.value || '…'; }
@@ -9410,12 +9479,7 @@ const PadPlay = (() => {
       else if (e.code === 'KeyP' && !(e.target.matches && e.target.matches('input[type=text], textarea'))) { if (shown('gameMenu')) { closeMenu(); GameApp.backToFull(); } else pause(); }
     }, true);
 
-    for (const k of [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789', 'Space', 'Delete', 'Done']) {
-      const b = document.createElement('button');
-      b.type = 'button'; b.textContent = k; if (k.length > 1) b.className = 'wide';
-      b.addEventListener('click', () => type(k));
-      $('padKeysGrid').append(b);
-    }
+    fillKeys('ABCDEFGHIJKLMNOPQRSTUVWXYZ');
     for (const id of ['onlineNameInput', 'onlineCodeInput']) $(id).addEventListener('click', () => { if (pad.active) openKeys($(id)); });
   }
 

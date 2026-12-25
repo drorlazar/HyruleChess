@@ -39,7 +39,7 @@ Say when a phone, a controller or the Escape key was simulated rather than real.
 - [ ] 13: Speed measured, saying whether on a real phone or an emulated one
 - [ ] 13: A failed load says so and offers a retry
 - [ ] 13: Progress saves automatically; a long game also has three profiles and a save code
-- [ ] 13: Hebrew checked on every screen
+- [x] 13: Hebrew checked on every screen (2026-12-25: `scripts/test-hebrew.mjs` opens the screens in Hebrew at 1280x720, 390x844 and 844x390 in hidden Chromium and fails on leftover English or cut text; an English and a Hebrew player played online and nothing translated was sent; pictures looked at; no real phone; the developer scene and material editors stay in English)
 
 ## Buttons
 
