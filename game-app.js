@@ -6,6 +6,9 @@
      GameApp.canInstall            false when already running as an installed app: hide the button
      GameApp.install()             call straight from a click or key press
      GameApp.canFull / isFull / toggleFull()
+     GameApp.onLeave(fn)           full screen ended: pause the game
+     GameApp.backToFull()          call from Resume: goes back in, only if the player was thrown out
+     GameApp.escKept               a quick Escape reaches the game (holding it leaves). false while isFull: show P, not Esc
      GameApp.isDialogOpen / closeDialog()
      GameApp.onChange(fn)          something above changed: redraw
 
@@ -20,6 +23,75 @@
      bar.visible(bool)    show it on the title screen only
      bar.refresh()        the mute state changed somewhere else
 */
+/* ---- full-screen.js, put here by shared/copy.mjs ---- */
+/* full-screen.js: full screen that keeps the Escape key, for every game in ~/Personal/Games (see CLAUDE.md, section 6).
+   A quick Escape goes to the game (pause, back). Holding Escape leaves full screen; the browser always allows that.
+   Copy it into the game and load it before the game: a plain <script>, or import './full-screen.js'.
+
+     FullScreen.can() / on()
+     FullScreen.enter(element?) / leave() / toggle(element?)   call straight from a click or key press
+     FullScreen.kept()       true: Escape reaches the game. false while on(): show P in hints instead of Esc
+     FullScreen.onLeave(fn)  pause the game. fn({ chosen }): the player meant to leave
+     FullScreen.resume()     call from Resume: goes back in, only if the player was thrown out
+     FullScreen.onChange(fn) redraw buttons and hints
+     FullScreen.message(fn)  the first time Escape is kept, a small line says how to leave. fn(text) shows it the
+                             game's own way; null: the game does it by itself; { bg, fg, font }: only its colours
+
+   Change it only in Games/shared, then run node shared/copy.mjs <game folders>.
+
+   Chrome and Edge have navigator.keyboard.lock; Safari 26.4 and Firefox 151 have the keyboardLock option.
+   Simulated key presses never leave full screen, so only a real key press proves it works. */
+(() => {
+  'use strict';
+  if (window.FullScreen) return;
+  const D = document, R = D.documentElement, K = navigator.keyboard;
+  const ask = R.requestFullscreen || R.webkitRequestFullscreen, quit = D.exitFullscreen || D.webkitExitFullscreen;
+  const on = () => !!(D.fullscreenElement || D.webkitFullscreenElement);
+  const can = () => !!ask && !!(D.fullscreenEnabled || D.webkitFullscreenEnabled);
+  let was = false, kept = false, chosen = false, thrown = false, esc = false;
+  let where = R, say = {};
+  const leaves = new Set(), changes = new Set();
+  const tell = (set, v) => { for (const f of [...set]) try { f(v); } catch (e) { console.error(e); } };
+  const listen = (set) => (f) => { set.add(f); return () => set.delete(f); };
+  const free = () => { try { K?.unlock?.(); } catch { /* fine */ } };
+
+  const hint = () => {
+    if (!kept || !say || matchMedia('(hover: none) and (pointer: coarse)').matches) return;
+    const key = 'full-screen.esc', text = 'Hold Esc to leave full screen';
+    try { if (localStorage.getItem(key)) return; localStorage.setItem(key, 1); } catch { return; }
+    if (typeof say === 'function') { say(text); return; }
+    const n = D.createElement('div'), { bg = '#17171f', fg = '#fff', font = 'system-ui,sans-serif' } = say;
+    n.textContent = text; n.setAttribute('role', 'status'); n.dataset.fullScreen = 'hint';
+    Object.assign(n.style, { position: 'fixed', left: '50%', bottom: 'calc(28px + env(safe-area-inset-bottom, 0px))', transform: 'translateX(-50%)', zIndex: 2147483000, pointerEvents: 'none', padding: '12px 18px', borderRadius: '12px', background: bg, color: fg, font: `600 17px/1.2 ${font}`, whiteSpace: 'nowrap', boxShadow: '0 4px 18px rgba(0,0,0,.35)' });
+    (where === R ? D.body : where).append(n); const gone = () => { clearTimeout(t); off(); n.remove(); }, t = setTimeout(gone, 4500), off = listen(leaves)(gone);
+  };
+  const enter = async (el) => {
+    if (!can() || on()) return on();
+    if (el && el.nodeType) where = el;
+    chosen = thrown = false; let read = false;
+    try {
+      /* a browser that knows the option reads it: that is how we find out */
+      const p = ask.call(where, { navigationUI: 'hide', get keyboardLock() { read = true; return 'browser'; } });
+      const lock = K?.lock ? K.lock(['Escape']).then(() => true, () => false) : false;
+      await p; const locked = await lock; kept = on() && (read || locked);
+    } catch { free(); return false; }
+    tell(changes); hint(); return on();
+  };
+  const leave = async () => { if (!on()) return; chosen = true; try { await quit.call(D); } catch { chosen = false; } };
+  const moved = () => {
+    const now = on(); if (now === was) return; was = now;
+    if (!now) { const meant = chosen || (kept && esc); thrown = !meant; kept = chosen = false; free(); tell(leaves, { chosen: meant }); }
+    tell(changes);
+  };
+  for (const n of ['fullscreenchange', 'webkitfullscreenchange']) D.addEventListener(n, moved);
+  /* Safari leaves full screen unless the page refuses the key. Held down it repeats: the game gets only the first, or its pause would flicker */
+  addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; esc = true; if (!on()) return; e.preventDefault(); if (e.repeat) e.stopImmediatePropagation(); }, true);
+  addEventListener('keyup', (e) => { if (e.key === 'Escape') esc = false; }, true);
+  addEventListener('blur', () => { esc = false; });
+
+  window.FullScreen = { can, on, kept: () => kept, enter, leave, toggle: (el) => (on() ? leave() : enter(el)), resume: async () => { if (!thrown) return; thrown = false; await enter(); }, onLeave: listen(leaves), onChange: listen(changes), message: (m) => { say = m; } };
+})();
+/* ---- end of full-screen.js ---- */
 (() => {
   'use strict';
   if (window.GameApp) return;
@@ -29,18 +101,12 @@
   const changed = () => subs.forEach((f) => { try { f(); } catch (e) { console.error(e); } });
 
   // ---------- full screen ----------
-  const ask = R.requestFullscreen || R.webkitRequestFullscreen;
-  const quit = D.exitFullscreen || D.webkitExitFullscreen;
-  const isFull = () => !!(D.fullscreenElement || D.webkitFullscreenElement);
-  const canFull = () => !!ask && !!(D.fullscreenEnabled || D.webkitFullscreenEnabled);
+  const FS = window.FullScreen, isFull = FS.on, canFull = FS.can;
   const toggleFull = () => {
     if (!canFull()) { openDialog('full'); return; }
-    try {
-      const p = isFull() ? quit.call(D) : ask.call(R, { navigationUI: 'hide' });
-      if (p && p.catch) p.catch(() => {});
-    } catch (e) { /* old browsers */ }
+    const t = T(); FS.message({ bg: t.bg, fg: t.fg, font: t.font }); FS.toggle();
   };
-  for (const n of ['fullscreenchange', 'webkitfullscreenchange']) D.addEventListener(n, changed);
+  FS.onChange(changed);
 
   // ---------- install ----------
   let offer = null, justInstalled = false;
@@ -187,6 +253,7 @@
 
   window.GameApp = {
     get canInstall() { return canInstall(); }, get canFull() { return canFull(); }, get isFull() { return isFull(); },
+    get escKept() { return FS.kept(); }, onLeave: FS.onLeave, backToFull: FS.resume,
     get isDialogOpen() { return !!box; }, asApp, framed, install, toggleFull, closeDialog, bar,
     theme(t) { theme = { ...theme, ...t }; }, onChange(f) { subs.add(f); return () => subs.delete(f); },
   };

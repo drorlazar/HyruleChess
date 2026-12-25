@@ -1292,6 +1292,8 @@ canvas { display: block; }
   color: var(--u2-gold);
   border-color: var(--u2-gold-warm);
 }
+#hud.u2 .rail-actions .rail-btn.pause { flex: 0 0 38px; padding: 0; }
+#hud.u2 .pause i { display: inline-block; width: 11px; height: 13px; border: solid currentColor; border-width: 0 4px; box-sizing: border-box; }
 #hud.u2 .rail-actions .rail-btn.danger { color: #ff9090; }
 #hud.u2 .rail-actions .rail-btn.danger:hover {
   background: rgba(140,20,30,.45);
@@ -2052,6 +2054,7 @@ canvas { display: block; }
       <div class="rail-actions">
         <button class="rail-btn" id="btnNewGame">↻ New</button>
         <button class="rail-btn" id="btnMenu">◆ Menu</button>
+        <button class="rail-btn pause" id="btnPause" title="Pause (Esc or P)" aria-label="Pause"><i></i></button>
         <button class="rail-btn danger hidden" id="btnResignRail">⚑ Resign</button>
       </div>
     </div>
@@ -2087,6 +2090,7 @@ canvas { display: block; }
       <span class="ico-off">⃠</span>
     </button>
     <button class="mbtn" data-mirror="btnMenu" title="Menu">☰</button>
+    <button class="mbtn pause" data-mirror="btnPause" title="Pause" aria-label="Pause"><i></i></button>
     <button class="mbtn" id="btnChronicleOpen" title="Chronicle">📜</button>
     <div class="last-move-ticker" id="lastMoveTicker">
       <span class="tag">Move 1</span>
@@ -2645,8 +2649,11 @@ const SoundEngine = (() => {
     Object.keys(BGM_FILES).forEach(k => { try { getBgm(k).load(); } catch (e) {} });
   }
 
+  let held = false;
+  // The pause menu is open: no music until it closes.
+  function still(on) { held = on; applyVolume(); }
   function targetMusicVol() {
-    return settings.muted ? 0 : settings.master * settings.music;
+    return settings.muted || held ? 0 : settings.master * settings.music;
   }
 
   // Crossfade BGM. Pass null to stop. fadeMs default 900.
@@ -2710,6 +2717,7 @@ const SoundEngine = (() => {
 
   // Public API (existing methods preserved + new hooks)
   return {
+    still,
     select()    { playSfx('select'); },
     move()      { playSfx('move'); },
     capture()   { playSfx('capture'); },
@@ -9318,9 +9326,10 @@ const PadPlay = (() => {
   let sure = false;
   function openMenu() {
     sure = false; queued = null; syncMenu();
-    $('gameMenu').classList.add('visible');
+    $('gameMenu').classList.add('visible'); SoundEngine.still(true);
   }
-  function closeMenu() { $('gameMenu').classList.remove('visible'); }
+  function closeMenu() { $('gameMenu').classList.remove('visible'); SoundEngine.still(false); }
+  function pause() { if (gameActive && !menu()) openMenu(); }
   function syncMenu() {
     const s = SoundEngine.getSettings();
     $('gmSound').textContent = s.muted ? 'Sound: off' : 'Sound: on';
@@ -9381,7 +9390,9 @@ const PadPlay = (() => {
     document.addEventListener('focusin', (e) => { if (pad.active && e.target.matches && e.target.matches('button, a')) SoundEngine.hover(); });
 
     $('menuPadBtn').addEventListener('click', () => pad.settings());
-    $('gmResume').addEventListener('click', closeMenu);
+    $('gmResume').addEventListener('click', () => { closeMenu(); GameApp.backToFull(); });
+    $('btnPause').addEventListener('click', pause);
+    GameApp.onLeave(pause); // full screen ended
     $('gmPad').addEventListener('click', () => pad.settings());
     $('gmNew').addEventListener('click', () => { closeMenu(); $('btnNewGame').click(); });
     $('gmQuit').addEventListener('click', () => { closeMenu(); $('btnMenu').click(); });
@@ -9392,7 +9403,12 @@ const PadPlay = (() => {
       if (!sure) { sure = true; syncMenu(); return; }
       closeMenu(); NetClient.sendResign().catch((e) => console.warn('resign failed', e));
     });
-    window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pad.isSettingsOpen) { if (shown('padKeys')) closeKeys(); else if (shown('gameMenu')) closeMenu(); } });
+    // Esc pauses, or goes back one step; P pauses and resumes. Before the other listeners, so the editors still close on their own Esc.
+    window.addEventListener('keydown', (e) => {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || pad.isSettingsOpen || GameApp.isDialogOpen || document.querySelector('#sceneEditor.open, #materialEditor.open')) return;
+      if (e.key === 'Escape') { if (menu()) back(); else pause(); }
+      else if (e.code === 'KeyP' && !(e.target.matches && e.target.matches('input[type=text], textarea'))) { if (shown('gameMenu')) { closeMenu(); GameApp.backToFull(); } else pause(); }
+    }, true);
 
     for (const k of [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789', 'Space', 'Delete', 'Done']) {
       const b = document.createElement('button');
