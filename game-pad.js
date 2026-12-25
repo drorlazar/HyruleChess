@@ -7,7 +7,10 @@
          { id: 'fire', label: 'Fire', button: 0 },
          { id: 'pause', label: 'Pause', button: 9 },
        ],
-       players: () => 1,                      // 2 in local two-player: each player gets their own controller
+       players: () => 1,                      // 2 or more in local co-op: each player gets their own controller
+       maxPlayers: 2,                         // optional: how many players the settings panel lists (up to 4)
+       seat: (index) => 0,                    // optional: which player sits at this controller (gamepad index), -1: nobody.
+                                              // for games where players join; without it the first connected is player 1
        menu: () => element or null,           // the open menu, or null while playing
        first: '.play',                        // what to select first in a menu (optional selector)
        back: () => {},                        // B in a menu, when no dialog is open
@@ -28,7 +31,13 @@
      pad.count                        controllers connected
      pad.active                       the last input came from a controller: show button hints
      pad.onActive(fn)
-     pad.settings()                   opens the panel to change buttons and switch rumble off
+     pad.settings()                   opens the panel to change buttons and switch rumble off. Its "Buttons mixed up?" row is
+                                      for a controller printed differently (A where Xbox has B, X where it has Y): the player
+                                      presses A, B, X and Y once, and from then on menus, play and hints follow the print.
+                                      Remembered per controller model
+     GamePad.pads()                   the connected controllers with their buttons as printed. A game that has to read them itself
+                                      uses this, never navigator.getGamepads(), or a mixed-up controller is only half fixed
+     Words are in Hebrew by themselves when <html lang="he">; `text` still wins. An action's label may be a function.
 
    In menus: d-pad or left stick moves, A selects, B goes back, left and right change a slider.
    A press that closes a menu is not also a press in the game. Standard button numbers: 0 A, 1 B, 2 X, 3 Y,
@@ -43,30 +52,47 @@
     connected: 'Controller connected', disconnected: 'Controller disconnected', title: 'Controller', player: 'Player',
     press: 'Press a button', rumble: 'Rumble', on: 'On', off: 'Off', reset: 'Reset buttons', close: 'Close',
     none: 'Connect a controller and press any button on it.', click: 'The browser needs a click or a tap for full screen.',
+    mixed: 'Buttons mixed up?', fix: 'Set up', printed: 'Press the button marked',
   };
+  const HE = {
+    connected: 'השלט מחובר', disconnected: 'השלט התנתק', title: 'שלט', player: 'שחקן',
+    press: 'לחצו על כפתור', rumble: 'רטט', on: 'פועל', off: 'כבוי', reset: 'איפוס הכפתורים', close: 'סגירה',
+    none: 'חברו שלט ולחצו על כפתור כלשהו בו.', click: 'כדי לעבור למסך מלא, הדפדפן צריך לחיצה או נגיעה.',
+    mixed: 'הכפתורים מבולבלים?', fix: 'הגדרה', printed: 'לחצו על הכפתור שכתוב עליו',
+  };
+  const isSony = (g) => !!g && /054c|dualshock|dualsense|playstation|^wireless controller/i.test(g.id);
   const DEAD = 0.22, FIRST = 380, NEXT = 130, DOWN = 0.5;
-  const raw = () => { try { return [...navigator.getGamepads()].filter((g) => g && g.connected && g.buttons.length); } catch (e) { return []; } };
+  const real = () => { try { return [...navigator.getGamepads()].filter((g) => g && g.connected && g.buttons.length); } catch (e) { return []; } };
   const down = (b) => !!b && (b.pressed || b.value > DOWN);
 
+  let pads = real;
+
   function setup(o) {
-    const text = { ...TEXT, ...o.text }, KEY = `gamepad.${o.id}`, acts = o.actions || [];
+    const text = new Proxy({}, { get: (_, k) => o.text?.[k] ?? (D.documentElement.lang === 'he' ? HE : TEXT)[k] }), KEY = `gamepad.${o.id}`, acts = o.actions || [];
     const theme = { bg: '#17171f', fg: '#fff', border: '2px solid rgba(255,255,255,.28)', radius: '14px', font: 'system-ui,sans-serif', accent: '#ffd166', onAccent: '#17171f', ...o.theme };
+    const goodPrint = (l) => Array.isArray(l) && l.length === 4 && new Set(l).size === 4 && l.every((n) => Number.isInteger(n) && n >= 0 && n < 32);
     const fresh = () => Object.fromEntries(acts.map((a) => [a.id, a.button]));
-    let save = { rumble: true, bind: [fresh(), fresh()] };
+    const SEATS = Math.max(2, Math.min(4, o.maxPlayers || 2)), every = () => Array.from({ length: SEATS }, fresh);
+    let save = { rumble: true, bind: every(), print: {} }, wait = null; // print: by controller model, the real buttons that say A, B, X, Y
     try {
       const s = JSON.parse(localStorage.getItem(KEY));
-      if (s) save = { rumble: s.rumble !== false, bind: [0, 1].map((p) => { const f = fresh(); for (const k in f) if (Number.isInteger(s.bind?.[p]?.[k])) f[k] = s.bind[p][k]; return f; }) };
+      if (s) save = { rumble: s.rumble !== false, bind: every().map((f, p) => { for (const k in f) if (Number.isInteger(s.bind?.[p]?.[k])) f[k] = s.bind[p][k]; return f; }), print: Object.fromEntries(Object.entries(s.print || {}).filter(([, l]) => goodPrint(l))) };
     } catch (e) { /* private window or old data */ }
     const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { /* not saved */ } };
 
+    // Every controller as its print says: button 0 is the one marked A, wherever it sits. Untouched while the player is setting that up.
+    const order = (l, n) => { const at = Array.from({ length: n }, (_, i) => i); l.forEach((b, k) => { const j = at.indexOf(b); if (j >= 0) [at[k], at[j]] = [at[j], at[k]]; }); return at; };
+    const raw = pads = () => real().map((g) => { const l = !wait?.print && save.print[g.id]; return l ? { id: g.id, index: g.index, connected: true, mapping: g.mapping, timestamp: g.timestamp, axes: g.axes, vibrationActuator: g.vibrationActuator, buttons: order(l, g.buttons.length).map((i) => g.buttons[i]) } : g; });
+
     const players = () => (o.players ? o.players() : 1);
-    // One player: every controller plays. Two: the first connected is player 1, the second player 2.
-    const of = (p) => { const l = raw(); return players() < 2 ? l : l[p] ? [l[p]] : []; };
+    // One player: every controller plays. More: the first connected is player 1, the second player 2, unless the game says who sits where.
+    const of = (p) => { const l = raw(); return o.seat ? l.filter((g) => o.seat(g.index) === p) : players() < 2 ? l : l[p] ? [l[p]] : []; };
+    const kit = (p) => save.bind[players() < 2 && !o.seat ? 0 : Math.min(p, SEATS - 1)];
     const was = new Map(), eaten = new Map(); // by controller: buttons down last frame; buttons a menu already used
     const set = (m, i) => { if (!m.has(i)) m.set(i, new Set()); return m.get(i); };
     const live = (g, b) => down(g.buttons[b]) && !set(eaten, g.index).has(b);
-    const held = (a, p = 0) => of(p).some((g) => live(g, save.bind[players() < 2 ? 0 : p][a]));
-    const value = (a, p = 0) => Math.max(0, ...of(p).map((g) => { const b = save.bind[players() < 2 ? 0 : p][a]; return set(eaten, g.index).has(b) ? 0 : g.buttons[b]?.value || 0; }));
+    const held = (a, p = 0) => of(p).some((g) => live(g, kit(p)[a]));
+    const value = (a, p = 0) => Math.max(0, ...of(p).map((g) => { const b = kit(p)[a]; return set(eaten, g.index).has(b) ? 0 : g.buttons[b]?.value || 0; }));
     const axis = (g, side) => {
       const k = side === 'right' ? 2 : 0, x = g.axes[k] || 0, y = g.axes[k + 1] || 0, m = Math.hypot(x, y);
       if (m < DEAD) return { x: 0, y: 0 };
@@ -83,8 +109,8 @@
       const k = Math.max(0, Math.min(1, s));
       for (const g of of(p)) { try { g.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: k, weakMagnitude: k * 0.7 })?.catch?.(() => {}); } catch (e) { /* no motors */ } }
     };
-    const label = (b, p = 0) => { const g = of(p)[0] || raw()[0]; return ((g && /054c|dualshock|dualsense|playstation|^wireless controller/i.test(g.id) ? SONY : XBOX)[b]) || `Button ${b + 1}`; };
-    const name = (a, p = 0) => label(save.bind[players() < 2 ? 0 : p][a], p);
+    const label = (b, p = 0) => { const g = of(p)[0] || raw()[0]; return ((isSony(g) ? SONY : XBOX)[b]) || `Button ${b + 1}`; };
+    const name = (a, p = 0) => label(kit(p)[a], p);
 
     // ---------- controller or something else in use ----------
     let active = false; const subs = new Set();
@@ -160,9 +186,11 @@
     for (const n of ['fullscreenerror', 'webkitfullscreenerror']) D.addEventListener(n, () => { if (performance.now() - clicked < 1500) say(text.click); });
 
     // ---------- the panel to change buttons ----------
-    let panel = null, wait = null, prev = null;
-    function shut() { if (!panel) return; panel.remove(); panel = null; wait = null; unmark(); prev?.focus?.(); prev = null; removeEventListener('keydown', esc, true); }
-    function esc(e) { e.stopImmediatePropagation(); if (e.key === 'Escape') { e.preventDefault(); if (wait) { wait = null; draw(); } else shut(); } }
+    let panel = null, prev = null;
+    const hush = () => { for (const g of raw()) { const on = g.buttons.flatMap((b, i) => (down(b) ? [i] : [])); was.set(g.index, new Set(on)); eaten.set(g.index, new Set(on)); } }; // buttons just got other names: what is held now is not a new press
+    const ask = (v) => { const swap = !!wait?.print || !!v?.print; wait = v; if (swap) hush(); };
+    function shut() { if (!panel) return; panel.remove(); panel = null; ask(null); unmark(); prev?.focus?.(); prev = null; removeEventListener('keydown', esc, true); }
+    function esc(e) { e.stopImmediatePropagation(); if (e.key === 'Escape') { e.preventDefault(); if (wait) { ask(null); draw(); } else shut(); } }
     function settings() {
       if (panel) return; prev = D.activeElement; const [h, s] = host('settings'); panel = h;
       const v = D.createElement('div'); v.className = 'veil'; v.innerHTML = '<div class="card" role="dialog" aria-modal="true"></div>'; v.onclick = (e) => { if (e.target === v) shut(); }; s.append(v);
@@ -175,16 +203,18 @@
       const row = (k, a, b, f) => { const e = add('button', 'row'); e.type = 'button'; e.dataset.k = k; add('span', '', a, e); add('b', '', b, e); e.onclick = f; return e; };
       add('h2', '', text.title); if (!raw().length) add('p', '', text.none);
       const two = (o.maxPlayers || players()) > 1;
-      for (let p = 0; p < (two ? 2 : 1); p++) {
+      for (let p = 0; p < (two ? SEATS : 1); p++) {
         if (two) add('h3', '', `${text.player} ${p + 1}`);
-        for (const a of acts) { const on = wait && wait.a === a.id && wait.p === p, e = row(`${p}${a.id}`, a.label, on ? text.press : label(save.bind[p][a.id], p), () => { wait = { a: a.id, p }; draw(); }); if (on) e.classList.add('on'); }
+        for (const a of acts) { const on = wait && wait.a === a.id && wait.p === p, e = row(`${p}${a.id}`, typeof a.label === 'function' ? a.label() : a.label, on ? text.press : label(save.bind[p][a.id], p), () => { ask({ a: a.id, p }); draw(); }); if (on) e.classList.add('on'); }
       }
+      if (raw().length) { const q = wait?.print, sony = q && isSony(real().find((g) => g.index === wait.pad) || real()[0]), e = row('mixed', q ? text.printed : text.mixed, q ? (sony ? SONY : XBOX)[q.length] : text.fix, () => { ask({ print: [], pad: null }); draw(); }); if (q) { e.classList.add('on'); e.setAttribute('aria-live', 'polite'); } }
       row('rumble', text.rumble, save.rumble ? text.on : text.off, () => { save.rumble = !save.rumble; store(); draw(); rumble(0.6, 160); });
       const end = add('div', 'end'), r = add('button', '', text.reset, end), x = add('button', 'main', text.close, end); r.dataset.k = 'reset'; x.dataset.k = 'close';
-      r.onclick = () => { save.bind = [fresh(), fresh()]; store(); draw(); }; x.onclick = shut;
+      r.onclick = () => { ask(null); save.bind = every(); save.print = {}; hush(); store(); draw(); }; x.onclick = shut;
       const e = at && c.querySelector(`[data-k="${at}"]`); if (e && active) go(e); else if (e) e.focus();
     }
-    const take = (b) => { const m = save.bind[wait.p], other = Object.keys(m).find((k) => m[k] === b && k !== wait.a); if (other) m[other] = m[wait.a]; m[wait.a] = b; wait = null; store(); draw(); };
+    const take = (b) => { const m = save.bind[wait.p], other = Object.keys(m).find((k) => m[k] === b && k !== wait.a); if (other) m[other] = m[wait.a]; m[wait.a] = b; ask(null); store(); draw(); };
+    const mark4 = (g, b) => { const q = wait; if (q.pad === null) q.pad = g.index; if (g.index !== q.pad || q.print.includes(b)) return; q.print.push(b); if (q.print.length === 4) { save.print[g.id] = q.print; store(); ask(null); } draw(); };
 
     // ---------- every frame ----------
     let known = new Map(), move = { x: 0, y: 0, t: 0 }, last = 0, begun = false, inMenu = null, wake = false;
@@ -192,13 +222,13 @@
       const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now;
       const pads = raw(), ids = new Map(pads.map((g, i) => [g.index, i]));
       for (const g of pads) if (!known.has(g.index)) { const on = g.buttons.flatMap((b, i) => (down(b) ? [i] : [])); was.set(g.index, new Set(on)); eaten.set(g.index, new Set(on)); if (on.length) { use(true); wake = true; } say(text.connected); if (panel) draw(); }
-      for (const [i, p] of known) if (!ids.has(i)) { was.delete(i); eaten.delete(i); say(text.disconnected); if (!pads.length) use(false); if (!top() && begun) o.lost?.(p); if (panel) draw(); }
+      for (const [i, p] of known) if (!ids.has(i)) { was.delete(i); eaten.delete(i); say(text.disconnected); if (!pads.length) use(false); if (!top() && begun) o.lost?.(o.seat ? o.seat(i) : p); if (panel) draw(); }
       known = ids; if (!pads.length) return;
       if (D.hidden) { for (const g of pads) g.buttons.forEach((b, i) => { if (down(b)) { set(was, g.index).add(i); set(eaten, g.index).add(i); } }); return; }
       const presses = [], ups = []; let mx = 0, my = 0;
       pads.forEach((g, n) => {
         const w = set(was, g.index), z = set(eaten, g.index);
-        g.buttons.forEach((b, i) => { if (down(b)) { if (!w.has(i)) { w.add(i); presses.push([g, i, n]); } } else if (w.has(i)) { w.delete(i); if (!z.delete(i)) ups.push([i, n]); } });
+        g.buttons.forEach((b, i) => { if (down(b)) { if (!w.has(i)) { w.add(i); presses.push([g, i, n]); } } else if (w.has(i)) { w.delete(i); if (!z.delete(i)) ups.push([i, n, g.index]); } });
         const a = axis(g, 'left'), c = cross(g); mx = mx || c.x || (Math.abs(a.x) > 0.5 && Math.abs(a.x) > Math.abs(a.y) ? Math.sign(a.x) : 0); my = my || c.y || (Math.abs(a.y) > 0.5 && Math.abs(a.y) >= Math.abs(a.x) ? Math.sign(a.y) : 0);
         const r = axis(g, 'right'); if (a.x || a.y || r.x || r.y) use(true);
       });
@@ -212,14 +242,15 @@
       if (wake) { wake = false; if (root && !presses.length && !mark) { const e = start(list(root), root); if (e) go(e); } }
       if (root) {
         for (const [g, i] of presses) set(eaten, g.index).add(i);
+        if (wait?.print) { for (const [g, i] of presses) if (wait?.print) mark4(g, i); return; }
         if (wait) { const q = presses[0]; if (q && q[1] < 12) take(q[1]); return; }
         if (mx !== move.x || my !== move.y) { move = { x: mx, y: my, t: now + FIRST }; if (mx || my) step(root, my ? 0 : mx, my); } else if ((mx || my) && now > move.t) { move.t = now + NEXT; step(root, my ? 0 : mx, my); }
         for (const [, i] of presses) { if (i === 0) { select(root); break; } if (i === 1 || (i === 9 && !o.startInMenu)) { back(); break; } }
         return;
       }
-      const two = players() > 1, act = (b, n) => { const p = two ? n : 0; if (p > 1) return []; return acts.filter((a) => save.bind[p][a.id] === b).map((a) => [a.id, p]); };
-      for (const [i, n] of ups) for (const q of act(i, n)) o.release?.(...q);
-      for (const [g, i, n] of presses) for (const q of act(i, n)) { o.press?.(...q); if (top()) { set(eaten, g.index).add(i); return; } }
+      const two = players() > 1, act = (b, n, ix) => { const p = o.seat ? o.seat(ix) : two ? n : 0; if (p < 0 || p >= SEATS) return []; return acts.filter((a) => save.bind[p][a.id] === b).map((a) => [a.id, p]); };
+      for (const [i, n, ix] of ups) for (const q of act(i, n, ix)) o.release?.(...q);
+      for (const [g, i, n] of presses) for (const q of act(i, n, g.index)) { o.press?.(...q); if (top()) { set(eaten, g.index).add(i); return; } }
       o.frame?.(dt);
     }
     const loop = (t) => { try { look(t); } catch (e) { console.error(e); } requestAnimationFrame(loop); };
@@ -227,5 +258,5 @@
 
     return { held, value, stick, rumble, name, settings, say, get count() { return raw().length; }, get active() { return active; }, onActive(f) { subs.add(f); return () => subs.delete(f); }, get isSettingsOpen() { return !!panel; }, closeSettings: shut };
   }
-  window.GamePad = { setup };
+  window.GamePad = { setup, pads: () => pads() };
 })();

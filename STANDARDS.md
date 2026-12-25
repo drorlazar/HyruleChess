@@ -35,7 +35,7 @@ Say when a phone, a controller or the Escape key was simulated rather than real.
 ## Devices, speed and saving
 
 - [ ] 1: Played on desktop and at phone size with touch
-- [ ] 1: Controller support added and tested, or Dror was asked and said no
+- [x] 1: Controller support added and tested, or Dror was asked and said no. 2026-12-26: "Buttons mixed up?" set-up for controllers printed the other way round, tested with a simulated swapped controller (set-up, menus, back); Dror tried the same set-up on his real controller in Not Nailed Down
 - [ ] 13: Speed measured, saying whether on a real phone or an emulated one
 - [ ] 13: A failed load says so and offers a retry
 - [ ] 13: Progress saves automatically; a long game also has three profiles and a save code
