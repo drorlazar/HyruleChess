@@ -49,7 +49,7 @@ Say when a phone, a controller or the Escape key was simulated rather than real.
 
 ## Before publishing
 
-- [x] 5: Dror answered the publishing question, saying what he chose. 2026-12-25: already live; he said "Commit and publish" for the Escape and pause music update
+- [x] 5: Dror answered the publishing question, saying what he chose. 2026-12-25: already live; he said "Commit and publish" for the Escape and pause music update; then "Publish all 20" for this update
 
 ## After publishing
 
@@ -57,4 +57,4 @@ Say when a phone, a controller or the Escape key was simulated rather than real.
 - [x] 3: Tracker loads on the live page, and `node shared/check-trackers.mjs` ends with 0 failed. 2026-12-25: live page checked, 42 pages, 0 failed
 - [ ] 4: Credits page opens and its website link works
 - [ ] 6: Install button works on the live page: tried on desktop and phone, saying which were real devices and which emulated
-- [ ] 5: His answer was followed, live pages checked, leftovers listed
+- [x] 5: His answer was followed, live pages checked, leftovers listed. 2026-12-25: published by pushing main (GitHub Pages); `check-game.mjs --live` says Published correctly, and the live page opened in hidden Chromium with Hebrew and English browser languages without errors; leftovers listed to him
