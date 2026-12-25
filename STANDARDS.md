@@ -53,8 +53,8 @@ Say when a phone, a controller or the Escape key was simulated rather than real.
 
 ## After publishing
 
-- [ ] 2: On the personal GitHub and Vercel accounts
-- [ ] 3: Tracker loads on the live page, and `node shared/check-trackers.mjs` ends with 0 failed
+- [x] 2: On the personal GitHub and Vercel accounts. 2026-12-25: `drorlazar` on GitHub, which also hosts the live page
+- [x] 3: Tracker loads on the live page, and `node shared/check-trackers.mjs` ends with 0 failed. 2026-12-25: live page checked, 42 pages, 0 failed
 - [ ] 4: Credits page opens and its website link works
 - [ ] 6: Install button works on the live page: tried on desktop and phone, saying which were real devices and which emulated
 - [ ] 5: His answer was followed, live pages checked, leftovers listed
