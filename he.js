@@ -89,7 +89,7 @@
     if (keep !== false) try { localStorage.setItem(KEY, L); } catch (e) { /* blocked: it lasts for the visit */ }
     roots.forEach(all); subs.forEach((f) => f(L));
   }
-  let l = null; try { l = localStorage.getItem(KEY); } catch (e) { /* blocked */ }
+  let l = (/^(he|en)$/.exec(new URLSearchParams(location.search).get('lang')) || [])[0]; /* ?lang=he or en in the address, from Ding!, comes first */ if (!l) try { l = localStorage.getItem(KEY); } catch (e) { /* blocked */ }
   set(l || (/^(he|iw)\b/i.test((navigator.languages && navigator.languages[0]) || navigator.language || '') ? 'he' : 'en'), false);
   watch(R);
   window.HE = { tr, set, missing, onChange: (f) => { subs.add(f); f(L); }, toggle: () => set(L === 'he' ? 'en' : 'he'), get lang() { return L; }, KNOWN: ['You', 'Hyrule', 'Ganon', 'Player', 'Opponent'] };
